@@ -8,36 +8,25 @@ public class ProjectileSpawner : MonoBehaviour
     private Projectile _currentProjectile;
     private bool _isSwitching;
     
-    private Projectile InstantiateBullet(SO_ProjectileType pType = null)
+    private Projectile InstantiateBullet(SO_ProjectileType type)
     {
-        SO_ProjectileType type = pType ?? projectileSelector.SelectedType;
-        
-        bool hasAmmo = ammoManager.HasAmmo(type);
-        
-        if (type && !hasAmmo)
-        {
-            if (!projectileSelector.SelectNextWithAmmo(ammoManager.HasAmmo))
-            {
-                return null;
-            }
-            type = projectileSelector.SelectedType;
-        }
-
-        if (!type || !type.prefab)
+        // No global auto-switch here — an INACTIVE catapult must never change the
+        // global selection. The active launcher auto-switches after a shot (3.4).
+        if (!type || !type.prefab || !ammoManager.HasAmmo(type))
         {
             return null;
         }
-
+        
         Projectile currentProjectile = Instantiate(type.prefab, transform.position, transform.rotation, transform);
         currentProjectile.ammoManager = ammoManager;
+        currentProjectile.projectileType = type;   // the projectile remembers what it is (3.2)
 
         return currentProjectile;
     }
     
     public Projectile InstantiateBulletSafe(SO_ProjectileType pType = null)
     {
-        // Guard against re-entrant calls: InstantiateBullet's ammo fallback can
-        // re-select a type and re-raise OnSelectionChanged synchronously.
+        // Guard against re-entrant calls: selection events can re-enter synchronously.
         if (_isSwitching)
         {
             return _currentProjectile;
@@ -53,7 +42,7 @@ public class ProjectileSpawner : MonoBehaviour
             Destroy(_currentProjectile.gameObject);
         }
 
-        _currentProjectile = InstantiateBullet();
+        _currentProjectile = InstantiateBullet(pType ?? projectileSelector.SelectedType);
 
         _isSwitching = false;
         

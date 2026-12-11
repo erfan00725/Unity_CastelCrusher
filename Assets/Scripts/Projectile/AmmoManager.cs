@@ -1,75 +1,46 @@
 using System;
 using UnityEngine;
 using System.Collections.Generic;
+using Core;
 
+// NOTE: AmmoManager might need refactor in future
+
+// Holds a REFERENCE to the level's ammo pool (built by CatapultManager) and
+// re-raises its changes for the UI. Deliberately cannot create or select types —
+// that is CatapultManager/ProjectileSelector's job.
 public class AmmoManager : MonoBehaviour
 {
-    public ProjectileSelector projectileSelector;
-    public SO_LevelData levelData;
+    public ProjectileSelector projectileSelector;   // read-only use: answer "is the selected type available?"
 
     public event Action<SO_ProjectileType, int> OnAmmoChanged;
-    
-    private readonly Dictionary<SO_ProjectileType, int> _ammo = new Dictionary<SO_ProjectileType, int>();
-    
-    private void Awake()
-    {
-        List<ProjectileLoadout> loadout;
-        if (levelData && levelData.projectileLoadouts.Count > 0)
-        {
-            loadout = levelData.projectileLoadouts;
-        }
-        else
-        {
-            loadout = new List<ProjectileLoadout>();
-            foreach (SO_ProjectileType type in projectileSelector.availableTypes)
-            {
-                loadout.Add(new ProjectileLoadout { projectileType = type, ammoCount = type.ammoCount });
-            }
-        }
-        
-        InitializeAmmo(loadout);
-    }
-    
-    private void InitializeAmmo(List<ProjectileLoadout> loadout)
-    {
-        _ammo.Clear();
 
-        List<SO_ProjectileType> types = new List<SO_ProjectileType>();
-        foreach (ProjectileLoadout entry in loadout)
-        {
-            if (!entry.projectileType) continue;
-            types.Add(entry.projectileType);
-            _ammo[entry.projectileType] = Mathf.Max(0, entry.ammoCount);
-        }
+    private AmmoPool<SO_ProjectileType> _pool;
 
-        projectileSelector.Initialize(types);
+    public void AttachPool(AmmoPool<SO_ProjectileType> pool)
+    {
+        if (_pool != null) _pool.OnChanged -= HandlePoolChanged;   // re-attach must not double-subscribe
+        _pool = pool;
+        _pool.OnChanged += HandlePoolChanged;
     }
 
-    public int DecreaseAmmo(SO_ProjectileType type)
+    // Re-raise in the SAME signature the UI already knows, so the carousel needs no changes.
+    private void HandlePoolChanged(SO_ProjectileType type, int remaining)
     {
-        int newAmmo = --_ammo[type];
-        OnAmmoChanged?.Invoke(type, newAmmo);
-        return _ammo[type];
+        OnAmmoChanged?.Invoke(type, remaining);
     }
-    
-    public int DecreaseCurrentAmmo()
-    {
-        SO_ProjectileType type = projectileSelector.SelectedType;
-        return DecreaseAmmo(type);
-    }
-    
-    public int GetCurrentAmmoCount()
-    {
-        return _ammo[projectileSelector.SelectedType];
-    }
-    
+
     public bool HasAmmo(SO_ProjectileType type)
     {
-        return type && _ammo.TryGetValue(type, out int remaining) && remaining > 0;
+        return type && _pool != null && _pool.Has(type);
     }
-    
+
     public int GetRemaining(SO_ProjectileType type)
     {
-        return type && _ammo.TryGetValue(type, out int remaining) ? remaining : 0;
+        return type && _pool != null ? _pool.Get(type) : 0;
+    }
+
+    public int Consume(SO_ProjectileType type)
+    {
+        return _pool?.Consume(type) ?? 0;
     }
 }

@@ -8,6 +8,7 @@ public class Projectile : MonoBehaviour
     public float delayBeforeDestroy = 0.5f;
     public float shakeIntensity = 1f;
     public AmmoManager ammoManager;
+    public SO_ProjectileType projectileType;   // set by ProjectileSpawner at instantiation
     
     private Rigidbody _rb;
 
@@ -55,7 +56,7 @@ public class Projectile : MonoBehaviour
 
         if (ammoManager)
         {
-            ammoManager.DecreaseCurrentAmmo();
+            ammoManager.Consume(projectileType);   // was: DecreaseCurrentAmmo() — the "wrong type" bug
         }
     }
 }

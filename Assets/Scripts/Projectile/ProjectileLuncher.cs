@@ -49,6 +49,18 @@ public class ProjectileLuncher : MonoBehaviour
             _initiateCatapultHeadRotation = catapultHead.transform.localRotation;
             _initiateCatapultBodyRotation = transform.localRotation;
         }
+        
+        LoadProjectile();
+    }
+    
+    // The ONE place a projectile gets loaded. Every caller goes through here so the
+    // guards can never disagree. CatapultManager.SetActive calls this on the newly
+    // active catapult — in PerCatapult mode an inactive catapult may have had no ammo
+    // for the selected type and is holding nothing.
+    public void LoadProjectile()
+    {
+        if (_isOnDelay || _isCatapultMoving) return;
+        _activeProjectile = projectileSpawner.InstantiateBulletSafe(projectileSelector.SelectedType);
     }
     
     public void RotateCatapultHead(float zAngle)
@@ -81,6 +93,8 @@ public class ProjectileLuncher : MonoBehaviour
         _isCatapultMoving = false;
         if (_activeProjectile)
         {
+            SO_ProjectileType firedType = _activeProjectile.projectileType;   // NEW — remember before Shoot
+
             float mag = 1 - (Mathf.Clamp(catapultHead.transform.localRotation.eulerAngles.magnitude, 0, 60) / 60);
             if (mag > 0.1f)
             {
@@ -91,6 +105,15 @@ public class ProjectileLuncher : MonoBehaviour
                 
                 _activeProjectile.Shoot(mag);
                 StartCoroutine(DelaySpawn(cooldown));
+                
+                // GDD §5.2: after the shot that empties a type, switch to the next type
+                // with ammo IN THIS CATAPULT'S POOL (the predicate decides whose ammo counts).
+                // TODO: change later, the ammo shouldn't switch automatically if current ammo is empty
+                AmmoManager ammo = projectileSpawner ? projectileSpawner.ammoManager : null;
+                if (ammo && !ammo.HasAmmo(firedType))
+                {
+                    projectileSelector.SelectNextWithAmmo(ammo.HasAmmo);
+                }
             }
         }
 
@@ -131,13 +154,12 @@ public class ProjectileLuncher : MonoBehaviour
         _isOnDelay = true;
         yield return new WaitForSeconds(delayTime);
         _isOnDelay = false;
-        _activeProjectile = projectileSpawner.InstantiateBulletSafe();
+        LoadProjectile();
     }
     
     private void HandleSelectionChanged(SO_ProjectileType type)
     {
         // also called in start of the script
-        if (_isOnDelay || _isCatapultMoving) return;
-        _activeProjectile = projectileSpawner.InstantiateBulletSafe(type);
+        LoadProjectile();
     }
 }
