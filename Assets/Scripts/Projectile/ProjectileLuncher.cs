@@ -88,7 +88,7 @@ public class ProjectileLuncher : MonoBehaviour
         transform.rotation = Quaternion.Euler(xRot, yRot, zRot);
     }
 
-    public void ResetCatapultHeadRotation()
+    public void ShootAndResetCatapultHeadRotation()
     {
         _isCatapultMoving = false;
         if (_activeProjectile)

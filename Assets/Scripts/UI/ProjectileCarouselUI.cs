@@ -12,7 +12,8 @@ public class ProjectileCarouselUI : MonoBehaviour
 {
     [Header("Wiring")]
     public ProjectileSelector selector;
-    public AmmoManager ammoManager;
+    public AmmoManager ammoManager;             // fallback when no manager is assigned
+    public CatapultManager catapultManager;     // wired in Phase 5
     public RectTransform contentRoot;
     public GameObject buttonPrefab;
 
@@ -30,14 +31,23 @@ public class ProjectileCarouselUI : MonoBehaviour
     public int CurrentVisibleSideButtons { get; private set; } = 2;
 
     private readonly List<GameObject> _buttons = new List<GameObject>();
+    private readonly Dictionary<Button, SO_ProjectileType> _buttonTypes = new Dictionary<Button, SO_ProjectileType>();
     private readonly Dictionary<SO_ProjectileType, float> _previousSlotX = new Dictionary<SO_ProjectileType, float>();
     private Coroutine _tweenRoutine;
     private int _lastSeenWidth = -1;
+    private AmmoManager _subscribedAmmo;
+
+    // The ammo source is the ACTIVE catapult's manager; fall back to the serialized one
+    // so the component stays usable in a test scene without a CatapultManager.
+    private AmmoManager ActiveAmmo => catapultManager && catapultManager.ActiveCatapult
+        ? catapultManager.ActiveCatapult.ammoManager
+        : ammoManager;
 
     private void OnEnable()
     {
         if (selector) selector.OnSelectionChanged += HandleSelectionChanged;
-        if (ammoManager) ammoManager.OnAmmoChanged += HandleAmmoChanged;
+        if (catapultManager) catapultManager.OnActiveCatapultChanged += HandleActiveCatapultChanged;
+        SubscribeAmmo();
         UpdateVisibleSideCount();
         Rebuild(false);
     }
@@ -45,7 +55,32 @@ public class ProjectileCarouselUI : MonoBehaviour
     private void OnDisable()
     {
         if (selector) selector.OnSelectionChanged -= HandleSelectionChanged;
-        if (ammoManager) ammoManager.OnAmmoChanged -= HandleAmmoChanged;
+        if (catapultManager) catapultManager.OnActiveCatapultChanged -= HandleActiveCatapultChanged;
+        UnsubscribeAmmo();
+    }
+
+    private void SubscribeAmmo()
+    {
+        AmmoManager ammo = ActiveAmmo;
+        if (_subscribedAmmo == ammo) return;
+
+        UnsubscribeAmmo();
+        _subscribedAmmo = ammo;
+        if (_subscribedAmmo) _subscribedAmmo.OnAmmoChanged += HandleAmmoChanged;
+    }
+
+    private void UnsubscribeAmmo()
+    {
+        if (_subscribedAmmo) _subscribedAmmo.OnAmmoChanged -= HandleAmmoChanged;
+        _subscribedAmmo = null;
+    }
+
+    private void HandleActiveCatapultChanged(Catapult catapult)
+    {
+        // Move the ammo subscription to the new catapult's pool, then refresh the
+        // NUMBERS only — a full Rebuild would make the row animate for no reason.
+        SubscribeAmmo();
+        RefreshAmmoDisplays();
     }
 
     private void HandleSelectionChanged(SO_ProjectileType type) => Rebuild(true);
@@ -78,6 +113,8 @@ public class ProjectileCarouselUI : MonoBehaviour
 
         foreach (GameObject button in _buttons) Destroy(button);
         _buttons.Clear();
+        _buttonTypes.Clear();
+        AmmoManager ammo = ActiveAmmo;
 
         int[] window = CarouselWindow.Window(
             selector.SelectedIndex, selector.availableTypes.Count, CurrentVisibleSideButtons);
@@ -105,15 +142,16 @@ public class ProjectileCarouselUI : MonoBehaviour
             if (nameText) nameText.text = type.displayName;
 
             TMP_Text ammoText = button.transform.Find("Ammo")?.GetComponent<TMP_Text>();
-            if (ammoText && ammoManager) ammoText.text = ammoManager.GetRemaining(type).ToString();
+            if (ammoText && ammo) ammoText.text = ammo.GetRemaining(type).ToString();
 
             Button uiButton = button.GetComponent<Button>();
             if (uiButton)
             {
+                _buttonTypes[uiButton] = type;
                 // typeIndex is a fresh local per iteration, so closing over it
                 // captures the right slot for this button.
                 uiButton.onClick.AddListener(() => selector.SelectIndex(typeIndex));
-                if (ammoManager) uiButton.interactable = ammoManager.HasAmmo(type);
+                if (ammo) uiButton.interactable = ammo.HasAmmo(type);
             }
 
             // Lay the button out on the horizontal line of the strip. The
@@ -165,8 +203,8 @@ public class ProjectileCarouselUI : MonoBehaviour
         _previousSlotX.Clear();
         foreach (GameObject button in _buttons)
         {
-            SO_ProjectileType type = FindTypeForButton(button.name);
-            if (!type) continue;
+            if (!button.TryGetComponent(out Button uiButton)) continue;
+            if (!_buttonTypes.TryGetValue(uiButton, out SO_ProjectileType type) || !type) continue;
 
             RectTransform rect = button.GetComponent<RectTransform>();
             if (rect) _previousSlotX[type] = rect.anchoredPosition.x;
@@ -176,25 +214,18 @@ public class ProjectileCarouselUI : MonoBehaviour
     // Refresh ammo counts / interactability of already-built buttons (ammo changed, no rebuild).
     private void RefreshAmmoDisplays()
     {
-        if (!ammoManager || !selector) return;
+        AmmoManager ammo = ActiveAmmo;
+        if (!ammo || !selector) return;
         foreach (GameObject button in _buttons)
         {
-            SO_ProjectileType type = FindTypeForButton(button.name);
-            if (!type) continue;
+            if (!button.TryGetComponent(out Button uiButton)) continue;
+            if (!_buttonTypes.TryGetValue(uiButton, out SO_ProjectileType type) || !type) continue;
 
             TMP_Text ammoText = button.transform.Find("Ammo")?.GetComponent<TMP_Text>();
-            if (ammoText) ammoText.text = ammoManager.GetRemaining(type).ToString();
+            if (ammoText) ammoText.text = ammo.GetRemaining(type).ToString();
 
-            Button uiButton = button.GetComponent<Button>();
-            if (uiButton) uiButton.interactable = ammoManager.HasAmmo(type);
+            uiButton.interactable = ammo.HasAmmo(type);
         }
-    }
-
-    private SO_ProjectileType FindTypeForButton(string buttonName)
-    {
-        foreach (SO_ProjectileType type in selector.availableTypes)
-            if (buttonName == "ProjectileButton_" + type.displayName) return type;
-        return null;
     }
 
     private void ApplyTargets(List<ButtonTarget> targets)
