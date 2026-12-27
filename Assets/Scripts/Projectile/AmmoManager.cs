@@ -1,6 +1,5 @@
 using System;
 using UnityEngine;
-using System.Collections.Generic;
 using Core;
 
 // NOTE: AmmoManager might need refactor in future
