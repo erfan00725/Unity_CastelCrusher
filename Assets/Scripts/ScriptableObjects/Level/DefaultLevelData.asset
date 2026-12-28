@@ -19,3 +19,4 @@ MonoBehaviour:
     ammoCount: 10
   - projectileType: {fileID: 11400000, guid: 903f32758dee40b4f89030246cee0fb7, type: 2}
     ammoCount: 10
+  ammoMode: 0

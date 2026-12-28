@@ -39,6 +39,9 @@ public class ProjectileSpawner : MonoBehaviour
         // longer children of this spawner and must not be destroyed here.
         if (_currentProjectile && _currentProjectile.transform.parent == transform)
         {
+            // Deactivate before the deferred Destroy: two live colliders at the same
+            // spot trigger OnCollisionEnter on the new projectile and destroy it.
+            _currentProjectile.gameObject.SetActive(false);
             Destroy(_currentProjectile.gameObject);
         }
 

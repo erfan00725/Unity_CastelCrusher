@@ -4,6 +4,8 @@ using UnityEngine;
 
 public class ProjectileSelector : MonoBehaviour
 {
+    // TODO: consider using level data data for available projectiles
+    
     public List<SO_ProjectileType> availableTypes = new List<SO_ProjectileType>();
 
     public event Action<SO_ProjectileType> OnSelectionChanged;

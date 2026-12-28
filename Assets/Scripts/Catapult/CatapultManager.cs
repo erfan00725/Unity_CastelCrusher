@@ -10,6 +10,7 @@ public class CatapultManager : MonoBehaviour
     public SO_LevelData levelData;
     public ProjectileSelector selector;          // the ONE global selector
     public CatapultCameraRig cameraRig;          // optional in code; assign in the scene
+    public Catapult initialCatapult;             // optional; defaults to the first in hierarchy order
 
     public event Action<Catapult> OnActiveCatapultChanged;
 
@@ -35,12 +36,14 @@ public class CatapultManager : MonoBehaviour
 
         selector.Initialize(types);
 
-        SetActive(_catapults[0]);   // first activation snaps the rig (no glide on frame one)
+        SetActive(initialCatapult ? initialCatapult : _catapults[0]);   // first activation snaps the rig (no glide on frame one)
     }
 
     private void FindCatapults()
     {
         _catapults.AddRange(FindObjectsByType<Catapult>());
+        // FindObjectsByType has no guaranteed order; hierarchy order keeps indexes stable across runs.
+        _catapults.Sort((a, b) => CompareHierarchy(a.transform, b.transform));
         for (int i = 0; i < _catapults.Count; i++)
         {
             Catapult catapult = _catapults[i];
@@ -48,6 +51,20 @@ public class CatapultManager : MonoBehaviour
             catapult.CaptureRestPose();          // BEFORE anything reads RestPosition/RestRotation
             catapult.SetHighlight(false);
         }
+    }
+
+    private static int CompareHierarchy(Transform a, Transform b)
+    {
+        var pathA = new List<int>();
+        var pathB = new List<int>();
+        for (Transform t = a; t; t = t.parent) pathA.Add(t.GetSiblingIndex());
+        for (Transform t = b; t; t = t.parent) pathB.Add(t.GetSiblingIndex());
+        for (int i = 1; i <= pathA.Count && i <= pathB.Count; i++)
+        {
+            int diff = pathA[pathA.Count - i].CompareTo(pathB[pathB.Count - i]);
+            if (diff != 0) return diff;
+        }
+        return pathA.Count.CompareTo(pathB.Count);
     }
 
     // Loadout wins when non-empty; otherwise fall back to the selector's pre-authored

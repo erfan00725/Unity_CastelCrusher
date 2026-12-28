@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.EventSystems;
 
@@ -32,6 +33,7 @@ public class InputController : MonoBehaviour
         if (_dragging && _dragCatapult != active)
         {
             _dragging = false;
+            if (_dragCatapult && _dragCatapult.launcher) _dragCatapult.launcher.CancelAim();
         }
 
         if (!TryGetPointer(out Vector2 position, out bool pressedThisFrame, out bool releasedThisFrame))
@@ -42,7 +44,7 @@ public class InputController : MonoBehaviour
         // Ignore presses that land on a UI element (the arrows, the carousel, ...).
         // Legacy Input and uGUI never talk to each other — uGUI "consuming" a click
         // does NOT stop Input.GetMouseButton from reporting it. We must ask ourselves.
-        if (pressedThisFrame && EventSystem.current && IsPointerOverUI())
+        if (pressedThisFrame && IsPointerOverUI(position))
         {
             return;
         }
@@ -90,11 +92,17 @@ public class InputController : MonoBehaviour
         return held || releasedThisFrame;
     }
 
-    private static bool IsPointerOverUI()
+    private static bool IsPointerOverUI(Vector2 position)
     {
-        return Input.touchCount > 0
-            ? EventSystem.current.IsPointerOverGameObject(Input.GetTouch(0).fingerId)
-            : EventSystem.current.IsPointerOverGameObject();
+        if (!EventSystem.current) return false;
+
+        // Raycast directly instead of IsPointerOverGameObject: the EventSystem uses
+        // InputSystemUIInputModule while this script reads legacy Input, so its cached
+        // pointer state can lag behind the press frame.
+        var eventData = new PointerEventData(EventSystem.current) { position = position };
+        var hits = new List<RaycastResult>();
+        EventSystem.current.RaycastAll(eventData, hits);
+        return hits.Count > 0;
     }
 
     private void Aim(Vector2 position)

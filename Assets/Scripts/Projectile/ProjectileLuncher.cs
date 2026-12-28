@@ -27,7 +27,6 @@ public class ProjectileLuncher : MonoBehaviour
     private Coroutine _headResetRoutine;
 
     private bool _isOnDelay = false;
-    private bool _isCatapultMoving = false;
     
     
     private void OnEnable()
@@ -44,11 +43,8 @@ public class ProjectileLuncher : MonoBehaviour
     // Start is called once before the first execution of Update after the MonoBehaviour is created
     void Start()
     {
-        if (catapultHead)
-        {
-            _initiateCatapultHeadRotation = catapultHead.transform.localRotation;
-            _initiateCatapultBodyRotation = transform.localRotation;
-        }
+        if (catapultHead) _initiateCatapultHeadRotation = catapultHead.transform.localRotation;
+        _initiateCatapultBodyRotation = transform.localRotation;
         
         LoadProjectile();
     }
@@ -59,7 +55,7 @@ public class ProjectileLuncher : MonoBehaviour
     // for the selected type and is holding nothing.
     public void LoadProjectile()
     {
-        if (_isOnDelay || _isCatapultMoving) return;
+        if (_isOnDelay) return;
         _activeProjectile = projectileSpawner.InstantiateBulletSafe(projectileSelector.SelectedType);
     }
     
@@ -72,7 +68,6 @@ public class ProjectileLuncher : MonoBehaviour
             _headResetRoutine = null;
         }
 
-        _isCatapultMoving = true;
         float xAngle = catapultHead.transform.localRotation.x;
         float  yAngle = catapultHead.transform.localRotation.y;
         catapultHead.transform.localRotation = Quaternion.Euler(xAngle, yAngle, zAngle);
@@ -81,16 +76,25 @@ public class ProjectileLuncher : MonoBehaviour
     public void RotateCatapultBody(float yAngle)
     {
         float yRot = Mathf.Clamp(yAngle, -60, 60);
-        
-        float xRot = transform.rotation.eulerAngles.x;
-        float zRot = transform.rotation.eulerAngles.z;
-        
-        transform.rotation = Quaternion.Euler(xRot, yRot, zRot);
+
+        // Aim relative to the authored rest yaw so a pre-rotated catapult keeps its facing.
+        Vector3 restEuler = _initiateCatapultBodyRotation.eulerAngles;
+        transform.localRotation = Quaternion.Euler(restEuler.x, restEuler.y + yRot, restEuler.z);
+    }
+
+    public void CancelAim()
+    {
+        if (_headResetRoutine != null)
+        {
+            StopCoroutine(_headResetRoutine);
+            _headResetRoutine = null;
+        }
+        if (catapultHead) catapultHead.transform.localRotation = _initiateCatapultHeadRotation;
+        ResetCatapultBodyRotation();
     }
 
     public void ShootAndResetCatapultHeadRotation()
     {
-        _isCatapultMoving = false;
         if (_activeProjectile)
         {
             SO_ProjectileType firedType = _activeProjectile.projectileType;   // NEW — remember before Shoot
@@ -104,6 +108,7 @@ public class ProjectileLuncher : MonoBehaviour
                 }
                 
                 _activeProjectile.Shoot(mag);
+                _activeProjectile = null;
                 StartCoroutine(DelaySpawn(cooldown));
                 
                 // GDD §5.2: after the shot that empties a type, switch to the next type

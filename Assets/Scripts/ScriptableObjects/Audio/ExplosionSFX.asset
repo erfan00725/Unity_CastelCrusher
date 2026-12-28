@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: ExplosionSFX
   m_EditorClassIdentifier: Assembly-CSharp::SO_AudioConfigBase
   clips:
-  - {fileID: 8300000, guid: d0bae019a1fbbec42b70f33d3fed3799, type: 3}
+  - {fileID: 8300000, guid: ee64014022fd0d84d83754c5ef7640e0, type: 3}
   volume: 1
   minPitch: 0.95
   maxPitch: 1.05
