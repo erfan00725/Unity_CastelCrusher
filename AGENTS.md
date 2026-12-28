@@ -1,4 +1,4 @@
-# CLAUDE.md — Castle Crusher
+# AGENTS.md — Castle Crusher
 
 Instructions for AI assistants working in this repository.
 
@@ -71,6 +71,6 @@ Notable changes that do **not** require a GDD edit: pure refactors, bug fixes th
 
 ## Conventions
 
-- GDD language: **English headers, Persian body**. CLAUDE.md and code stay English.
+- GDD language: **English headers, Persian body**. AGENTS.md and code stay English.
 - Status badges must reflect reality — never mark something `[Implemented]` unless it exists in the build.
 - Commit messages: plain imperative English
